@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>제국 거래소 — 암호화폐 거래소 데모</title>
+<title>제국 거래소 — 암호화폐 거래소</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, "Segoe UI", "Noto Sans KR", sans-serif; background: #0d1117; color: #e6edf3; }
   header { padding: 18px 24px; border-bottom: 1px solid #21262d; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
   header h1 { font-size: 22px; }
   header h1 span { color: #58a6ff; }
-  .badge { background: #f85149; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+  .badge { background: #238636; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+  .badge.off { background: #f85149; }
   .ticker { display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; }
   .ticker b { font-size: 16px; }
   .up { color: #3fb950; } .down { color: #f85149; }
@@ -18,15 +19,19 @@
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
   .card { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
   .card h2 { font-size: 16px; margin-bottom: 12px; }
-  .coins { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  .coins button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 20px; padding: 6px 14px; cursor: pointer; }
-  .coins button.active { background: #1f6feb; border-color: #1f6feb; }
+  .card h2 .src { font-size: 11px; color: #8b949e; font-weight: 400; }
+  .coins, .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .coins button, .tabs button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 20px; padding: 6px 14px; cursor: pointer; }
+  .tabs button { border-radius: 6px; }
+  .coins button.active, .tabs button.active { background: #1f6feb; border-color: #1f6feb; }
+  .langsel { background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px; }
   canvas { width: 100%; height: 220px; display: block; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 5px 4px; text-align: right; }
   th { color: #8b949e; font-weight: 400; }
   td:first-child, th:first-child { text-align: left; }
   .ask { color: #f85149; } .bid { color: #3fb950; }
+  .kimp-pos { color: #f85149; font-weight: 700; } .kimp-neg { color: #3fb950; font-weight: 700; }
   .trade-form label { display: block; font-size: 13px; color: #8b949e; margin: 8px 0 4px; }
   .trade-form input, .trade-form select { width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; }
   .btns { display: flex; gap: 8px; margin-top: 12px; }
@@ -35,16 +40,14 @@
   #tradeResult { margin-top: 10px; font-size: 14px; min-height: 20px; }
   .history { font-size: 13px; }
   .history li { list-style: none; padding: 6px 0; border-bottom: 1px solid #21262d; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-  .tabs button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-  .tabs button.active { background: #1f6feb; border-color: #1f6feb; }
-  .langsel { background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px; }
-  footer { text-align: center; color: #8b949e; font-size: 12px; padding: 20px; }
+  .note { font-size: 13px; color: #8b949e; line-height: 1.6; }
+  .status { font-size: 12px; color: #8b949e; }
+  footer { text-align: center; color: #8b949e; font-size: 12px; padding: 20px; line-height: 1.7; }
 </style>
 </head>
 <body>
 <header>
-  <h1>제국 거래소<span> demo</span><span class="badge" data-i18n="demoBadge">데모 · 실제 거래 아님</span></h1>
+  <h1>제국 거래소<span> live</span><span class="badge" id="liveBadge">실시간 연결 중…</span></h1>
   <div>
     <select class="langsel" id="langSel" onchange="setLang(this.value)">
       <option value="ko">한국어</option><option value="en">English</option>
@@ -56,7 +59,15 @@
 <main>
   <div>
     <section class="card">
-      <h2 data-i18n="chart">차트</h2>
+      <h2 data-i18n="kimp">김치 프리미엄 <span class="src">업비트 ÷ (해외가 × 달러 환율) − 1 · 실시간</span></h2>
+      <table>
+        <thead><tr><th data-i18n="coin">코인</th><th>업비트 (KRW)</th><th data-i18n="global">해외 (USD)</th><th data-i18n="fx">달러 환율</th><th data-i18n="kimpCol">김프</th></tr></thead>
+        <tbody id="kimpTable"><tr><td colspan="5">불러오는 중…</td></tr></tbody>
+      </table>
+      <p class="note" data-i18n="kimpNote">김프가 +면 국내가 해외보다 비싸고, −면 쌉니다. 해외가는 코인게코 USD 시세, 환율은 exchangerate-api 기준입니다. 투자 권유가 아닙니다.</p>
+    </section>
+    <section class="card">
+      <h2 data-i18n="chart">차트 <span class="src">업비트 60분봉 · 실시간</span></h2>
       <div class="tabs" id="marketTabs">
         <button class="active" onclick="selectMarket('KRW')">KRW 마켓</button>
         <button onclick="selectMarket('BTC')">BTC 마켓</button>
@@ -65,61 +76,63 @@
       <div class="coins" id="coinButtons"></div>
       <canvas id="chart" width="700" height="220"></canvas>
       <p class="note" id="priceLine"></p>
+      <p class="status" id="dataStatus"></p>
     </section>
     <section class="card">
-      <h2 data-i18n="orderBook">호가창 (샘플)</h2>
+      <h2 data-i18n="orderBook">호가창 <span class="src">업비트 실시간 호가</span></h2>
       <table>
         <thead><tr><th data-i18n="price">가격</th><th data-i18n="qty">수량</th><th data-i18n="total">합계</th></tr></thead>
         <tbody id="orderBook"></tbody>
       </table>
     </section>
     <section class="card">
-      <h2 data-i18n="admin">관리자 패널 (샘플)</h2>
-      <table>
-        <tbody>
-          <tr><td data-i18n="members">가입 회원</td><td>1,284명</td></tr>
-          <tr><td data-i18n="todayTrades">오늘 체결 건수</td><td>8,412건</td></tr>
-          <tr><td data-i18n="todayVolume">오늘 거래대금</td><td>3,214,500,000 KRW</td></tr>
-          <tr><td data-i18n="pending">입출금 대기</td><td>3건</td></tr>
-          <tr><td data-i18n="suspicious">의심 거래 모니터링</td><td>0건</td></tr>
-        </tbody>
-      </table>
-      <p class="note" data-i18n="adminNote">회원 관리 · 거래 관리 · 정산 · CS 관리 화면의 샘플입니다. 실제 데이터가 아닙니다.</p>
+      <h2 data-i18n="admin">관리자 패널 <span class="src">업비트 24시간 거래대금 · 실시간</span></h2>
+      <table><tbody id="adminTable"></tbody></table>
+      <p class="note" data-i18n="adminNote">회원 관리 · 거래 관리 · 정산 · CS 관리 화면의 샘플입니다. 거래대금은 업비트 실시간 데이터입니다.</p>
     </section>
     <section class="card">
       <h2 data-i18n="security">보안 (데모 안내)</h2>
-      <p class="note">Cold Wallet 자산 보관 · 망 분리 · 초당 1,000건 이상 체결 처리 엔진 구조를 가정한 화면입니다. 이 데모에는 실제 지갑이나 자산이 없습니다.</p>
+      <p class="note">Cold Wallet 자산 보관 · 망 분리 · 초당 1,000건 이상 체결 처리 엔진 구조를 가정한 화면입니다. 이 데모에는 실제 지갑이나 자산이 없습니다. 실제 거래는 거래소 계정과 본인 인증이 필요합니다.</p>
     </section>
   </div>
   <div>
     <section class="card trade-form">
-      <h2>주문하기 (데모)</h2>
-      <label>코인</label>
+      <h2 data-i18n="order">주문하기</h2>
+      <label data-i18n="coinSel">코인</label>
       <select id="tradeCoin"></select>
-      <label>주문 유형</label>
-      <select id="tradeType"><option value="buy">매수</option><option value="sell">매도</option></select>
-      <label>수량</label>
+      <label data-i18n="orderKind">주문 방식</label>
+      <select id="tradeKind" onchange="togglePriceInput()">
+        <option value="limit" data-i18n="limit">지정가</option>
+        <option value="market" data-i18n="market">시장가</option>
+      </select>
+      <label data-i18n="orderType">매수 / 매도</label>
+      <select id="tradeType"><option value="buy" data-i18n="buy">매수</option><option value="sell" data-i18n="sell">매도</option></select>
+      <label data-i18n="amount">수량</label>
       <input id="tradeAmount" type="number" min="0.0001" step="0.0001" value="0.01">
-      <label>가격 (KRW)</label>
+      <label data-i18n="priceLabel">가격 (KRW)</label>
       <input id="tradePrice" type="number" min="1" step="1">
       <div class="btns">
-        <button class="buy" onclick="placeOrder('buy')">매수</button>
-        <button class="sell" onclick="placeOrder('sell')">매도</button>
+        <button class="buy" onclick="placeOrder('buy')" data-i18n="buyBtn">매수</button>
+        <button class="sell" onclick="placeOrder('sell')" data-i18n="sellBtn">매도</button>
       </div>
       <p id="tradeResult"></p>
-      <p class="note">실제 돈이 오가지 않습니다. 주문은 이 브라우저 안에서만 기록됩니다.</p>
+      <p class="note" data-i18n="orderNote">체결 엔진이 실제로 동작합니다. 지정가는 호가와 맞으면 체결되고, 안 맞으면 주문장에 올라갑니다. 시장가는 최우선 호가로 즉시 체결됩니다. 가상 자금으로만 거래되며, 주문 내역은 이 브라우저에 저장됩니다.</p>
     </section>
     <section class="card">
-      <h2>내 데모 주문 내역</h2>
-      <ul class="history" id="history"><li>아직 주문이 없습니다.</li></ul>
+      <h2 data-i18n="myOrders">내 주문 (미체결)</h2>
+      <ul class="history" id="openOrders"><li>미체결 주문이 없습니다.</li></ul>
+      <h2 data-i18n="myTrades" style="margin-top:14px">체결 내역</h2>
+      <ul class="history" id="history"><li>아직 체결이 없습니다.</li></ul>
     </section>
     <section class="card">
-      <h2>내 데모 자산</h2>
+      <h2 data-i18n="assets">내 자산 (실시간 평가)</h2>
       <p class="note" id="balance">데모 잔고: 10,000,000 KRW (가상)</p>
+      <p class="note" id="portfolio"></p>
     </section>
   </div>
 </main>
-<footer>제국 거래소 데모 — 모든 가격은 샘플 데이터이며, 실제 거래·결제·지갑 기능이 없습니다.</footer>
+<footer>제국 거래소 — 실시간 시세: 업비트 공개 API · 해외가: 코인게코 · 환율: exchangerate-api<br>
+주문 체결은 이 페이지 안에서 실제로 동작하는 매칭 엔진이지만, 가상 자금으로만 거래됩니다. 실제 거래·입출금이 아닙니다.</footer>
 <script src="app.js"></script>
 </body>
 </html>
