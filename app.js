@@ -115,17 +115,13 @@ function connectWS() {
     ws.onerror = () => { try { ws.close(); } catch (e) {} };
   } catch (e) { /* REST 폴링으로 동작 */ }
 }
-async function fetchLive() {
+let globalSource = "";
+let fxSource = "";
+async function fetchTickers() {
   try {
     const markets = Object.values(COINS).map(c => c.upbit).join(",");
-    const [tickRes, geckoRes, fxRes] = await Promise.all([
-      fetch(`https://api.upbit.com/v1/ticker?markets=${markets}`),
-      fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple&vs_currencies=usd"),
-      fetch("https://api.exchangerate-api.com/v4/latest/USD"),
-    ]);
-    const ticks = await tickRes.json();
-    const gecko = await geckoRes.json();
-    const fx = await fxRes.json();
+    const res = await fetch(`https://api.upbit.com/v1/ticker?markets=${markets}`);
+    const ticks = await res.json();
     ticks.forEach(t => {
       const sym = t.market.replace("KRW-", "");
       if (!COINS[sym]) return;
@@ -133,17 +129,79 @@ async function fetchLive() {
       COINS[sym].change = t.signed_change_rate * 100;
       COINS[sym].vol24h = t.acc_trade_price_24h;
     });
-    Object.values(COINS).forEach(c => { USD_PRICE[c.upbit.replace("KRW-", "")] = gecko[c.gecko].usd; });
-    usdKrw = fx.rates.KRW;
     live = true;
     setBadge(true);
-    recordKimp();
     renderAll();
     fetchBook();
     fetchCandles();
   } catch (e) {
     if (!wsLive) { live = false; setBadge(false); renderAll(); }
   }
+}
+// 해외 USD 시세: 코인게코가 안 되면 바이낸스(한국에서는 접속 가능)로 대체
+async function fetchGlobal() {
+  try {
+    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple&vs_currencies=usd");
+    if (!res.ok) throw new Error("gecko " + res.status);
+    const gecko = await res.json();
+    Object.values(COINS).forEach(c => { if (gecko[c.gecko] && gecko[c.gecko].usd) USD_PRICE[c.upbit.replace("KRW-", "")] = gecko[c.gecko].usd; });
+    globalSource = "코인게코";
+  } catch (e) {
+    try {
+      const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbols=["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT"]');
+      if (!res.ok) throw new Error("binance " + res.status);
+      const data = await res.json();
+      data.forEach(d => {
+        const sym = d.symbol.replace("USDT", "");
+        if (USD_PRICE[sym] !== undefined) USD_PRICE[sym] = parseFloat(d.price);
+      });
+      globalSource = "바이낸스";
+    } catch (e2) {
+      globalSource = "해외가 불러오기 실패 · 다시 시도 중";
+    }
+  }
+  updateGlobalStatus();
+  recordKimp();
+  renderKimp(); renderArb(); updatePriceLine();
+}
+// 달러 환율: exchangerate-api → er-api → 업비트 KRW-USDT 시세 순으로 대체
+async function fetchFx() {
+  try {
+    const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD");
+    if (!res.ok) throw new Error("fx " + res.status);
+    const fx = await res.json();
+    usdKrw = fx.rates.KRW;
+    fxSource = "exchangerate-api";
+  } catch (e) {
+    try {
+      const res = await fetch("https://open.er-api.com/v6/latest/USD");
+      if (!res.ok) throw new Error("er-api " + res.status);
+      const fx = await res.json();
+      usdKrw = fx.rates.KRW;
+      fxSource = "er-api";
+    } catch (e2) {
+      try {
+        const res = await fetch("https://api.upbit.com/v1/ticker?markets=KRW-USDT");
+        const data = await res.json();
+        usdKrw = data[0].trade_price; // 1 USDT ≈ 1 USD
+        fxSource = "업비트 KRW-USDT";
+      } catch (e3) {
+        fxSource = "환율 불러오기 실패 · 다시 시도 중";
+      }
+    }
+  }
+  updateGlobalStatus();
+  recordKimp();
+  renderKimp(); renderArb(); updatePriceLine();
+}
+function updateGlobalStatus() {
+  const el = document.getElementById("globalStatus");
+  if (el) el.textContent = `해외가 출처: ${globalSource || "불러오는 중…"} · 환율 출처: ${fxSource || "불러오는 중…"} · 업데이트: ${new Date().toLocaleTimeString("ko-KR")}`;
+}
+async function fetchLive() {
+  await fetchTickers();
+  await fetchGlobal();
+  await fetchFx();
 }
 async function fetchBook() {
   try {
@@ -432,6 +490,7 @@ function placeOrder(type) {
 selectCoin("BTC");
 renderAll();
 connectWS();       // 업비트 웹소켓 실시간 티커
-fetchLive();       // REST로 초기 데이터 + 코인게코/환율
-setInterval(fetchLive, 10000); // 10초마다 갱신 (호가·봉·김프·환율)
+fetchLive();       // 초기 데이터 (업비트 + 해외가 + 환율)
+setInterval(fetchTickers, 10000); // 업비트 시세 10초마다 갱신
 setInterval(fetchBook, 10000);
+setInterval(() => { fetchGlobal(); fetchFx(); }, 30000); // 해외가·환율 30초마다 갱신
