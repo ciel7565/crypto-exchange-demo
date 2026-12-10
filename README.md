@@ -2,7 +2,7 @@
 
 GitHub Pages로 바로 열어볼 수 있는 암호화폐 거래소 화면 데모입니다.
 
-**라이브 데모:** 배포 후 여기에 주소를 넣으세요. (예: `https://ciel7565.github.io/crypto-exchange-demo/`)
+**라이브 데모:** https://ciel7565.github.io/crypto-exchange-demo/
 
 ## 기능 (전부 데모, 샘플 데이터)
 
