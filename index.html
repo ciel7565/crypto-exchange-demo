@@ -65,6 +65,23 @@
         <tbody id="kimpTable"><tr><td colspan="5">불러오는 중…</td></tr></tbody>
       </table>
       <p class="note" data-i18n="kimpNote">김프가 +면 국내가 해외보다 비싸고, −면 쌉니다. 해외가는 코인게코 USD 시세, 환율은 exchangerate-api 기준입니다. 투자 권유가 아닙니다.</p>
+      <h2 data-i18n="arbHistory" style="margin-top:14px">김프 추이 <span class="src">선택 코인 · 30초마다 기록</span></h2>
+      <canvas id="kimpChart" width="700" height="120" style="height:120px"></canvas>
+    </section>
+    <section class="card">
+      <h2 data-i18n="arb">재정거래 (김프 차익) <span class="src">실시간 김프 기준 · 시뮬레이션</span></h2>
+      <table>
+        <thead><tr><th data-i18n="coin">코인</th><th data-i18n="kimpCol">김프</th><th data-i18n="arbProfit">예상 수익 (100만원 기준)</th><th data-i18n="arbSignal">신호</th></tr></thead>
+        <tbody id="arbTable"><tr><td colspan="4">불러오는 중…</td></tr></tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <select id="arbCoin" style="flex:1;padding:9px;border-radius:6px;border:1px solid #30363d;background:#0d1117;color:#e6edf3"></select>
+        <input id="arbAmount" type="number" min="10000" step="10000" value="1000000" style="flex:1;padding:9px;border-radius:6px;border:1px solid #30363d;background:#0d1117;color:#e6edf3">
+      </div>
+      <div class="btns"><button class="buy" style="background:#1f6feb" onclick="executeArb()" data-i18n="arbRun">재정거래 실행 (시뮬레이션)</button></div>
+      <p id="arbResult" style="margin-top:10px;font-size:14px"></p>
+      <p class="note" id="arbPnl"></p>
+      <p class="note" data-i18n="arbNote">해외에서 사서 국내에서 파는 왕복 거래를 가상 자금으로 시뮬레이션합니다. 수수료는 업비트 0.05%, 해외 0.1%, 환전 0.1%로 가정했습니다. 실제 재정거래는 송금 시간과 출금 한도 때문에 김프가 그대로 수익이 되지 않습니다.</p>
     </section>
     <section class="card">
       <h2 data-i18n="chart">차트 <span class="src">업비트 60분봉 · 실시간</span></h2>
